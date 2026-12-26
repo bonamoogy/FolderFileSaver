@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'folder_file_saver'
-  s.version          = '3.1.1'
+  s.version          = '3.1.2'
   s.summary          = 'Save files into the Photos library or a folder named after your app.'
   s.description      = <<-DESC
 Save images and videos to the Photos library, and other files to a folder named

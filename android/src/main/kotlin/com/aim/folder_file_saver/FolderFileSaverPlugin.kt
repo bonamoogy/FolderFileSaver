@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.aim.folder_file_saver.utils.Constant
 import com.aim.folder_file_saver.utils.ErrorCode
 import com.aim.folder_file_saver.utils.SaverException
@@ -45,6 +46,9 @@ class FolderFileSaverPlugin :
     private var executor: ExecutorService? = null
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
+    @VisibleForTesting
+    internal var sdkInt = Build.VERSION.SDK_INT
+
     /** Callbacks waiting for the answer to the storage permission dialog. */
     private val permissionCallbacks = mutableListOf<(Boolean) -> Unit>()
 
@@ -74,9 +78,16 @@ class FolderFileSaverPlugin :
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
         onAttachedToActivity(binding)
 
-    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+    // The recreated activity still gets the answer to an open permission dialog.
+    override fun onDetachedFromActivityForConfigChanges() = releaseActivity()
 
     override fun onDetachedFromActivity() {
+        releaseActivity()
+        // The answer to an open permission dialog will never arrive.
+        answerPermissionCallbacks(false)
+    }
+
+    private fun releaseActivity() {
         activityBinding?.removeRequestPermissionsResultListener(this)
         activityBinding = null
     }
@@ -174,7 +185,7 @@ class FolderFileSaverPlugin :
     // region Storage permission (Android 9 and lower only)
 
     private fun withStoragePermission(callback: (Boolean) -> Unit) {
-        val needsPermission = Build.VERSION.SDK_INT in Build.VERSION_CODES.M until Build.VERSION_CODES.Q
+        val needsPermission = sdkInt in Build.VERSION_CODES.M until Build.VERSION_CODES.Q
         if (!needsPermission ||
             context?.checkSelfPermission(STORAGE_PERMISSION) == PackageManager.PERMISSION_GRANTED
         ) {
@@ -204,10 +215,14 @@ class FolderFileSaverPlugin :
 
         val granted = grantResults.isNotEmpty() &&
             grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        answerPermissionCallbacks(granted)
+        return true
+    }
+
+    private fun answerPermissionCallbacks(granted: Boolean) {
         val callbacks = permissionCallbacks.toList()
         permissionCallbacks.clear()
         callbacks.forEach { it(granted) }
-        return true
     }
 
     // endregion

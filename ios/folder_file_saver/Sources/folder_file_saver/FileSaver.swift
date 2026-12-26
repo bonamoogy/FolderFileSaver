@@ -34,11 +34,14 @@ final class FileSaver {
   // MARK: - Photos library
 
   private func saveToPhotos(_ source: URL, as type: PHAssetResourceType) async throws -> SavedFile {
+    // iOS terminates an app that asks for Photos access without this key.
+    let usageKey = Self.photosUsageKey
+    guard Bundle.main.object(forInfoDictionaryKey: usageKey) != nil else {
+      throw SaverError(.permissionDenied, "Add \(usageKey) to Info.plist to save to Photos.")
+    }
     guard await Self.requestAddPermission() else {
       throw SaverError(
-        .permissionDenied,
-        "Photos access was denied. Add NSPhotoLibraryAddUsageDescription to Info.plist, "
-          + "then let the user allow it in Settings.")
+        .permissionDenied, "Photos access was denied. The user can allow it in Settings.")
     }
 
     let localIdentifier: String? = try await withCheckedThrowingContinuation { continuation in
@@ -65,6 +68,12 @@ final class FileSaver {
       path: nil,
       uri: "ph://\(localIdentifier ?? "")",
       location: "photos")
+  }
+
+  /// The Info.plist key iOS needs for the permission `requestAddPermission` asks for.
+  private static var photosUsageKey: String {
+    if #available(iOS 14, *) { return "NSPhotoLibraryAddUsageDescription" }
+    return "NSPhotoLibraryUsageDescription"
   }
 
   /// Asks for permission to add to Photos, if the user was not asked before.

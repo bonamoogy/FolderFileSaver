@@ -29,12 +29,12 @@ print(saved.path); // /storage/emulated/0/Pictures/My App Pictures/photo.jpg
 |---|---|---|---|
 | Images (jpg, png, gif, webp, heic…) | `Pictures/<App name> Pictures` | `<App name>/<App name> Pictures` | Photos library |
 | Videos (mp4, mov…) | `Movies/<App name> Videos` | `<App name>/<App name> Videos` | Photos library |
-| Audio (mp3, wav, aac…) | `Music/<App name> Audios` | `<App name>/<App name> Audios` | Files app: `<App name> Audios` |
+| Audio (mp3, m4a, wav, aac…) | `Music/<App name> Audios` | `<App name>/<App name> Audios` | Files app: `<App name> Audios` |
 | Anything else | `Documents/<App name> Documents` | `<App name>/<App name> Documents` | Files app: `<App name> Documents` |
 
 With `folderName: 'Invoices'`, the folder becomes `<App name> Invoices` instead. The iOS Photos library has no folders, so images and videos on iOS ignore `folderName`.
 
-If a file with the same name already exists, the new one is saved as `name (1).ext`.
+If a file with the same name already exists, the new one is saved as `name (1).ext`. After 32 files with the same name, Android adds the date and time instead.
 
 ## Setup
 
@@ -58,7 +58,9 @@ Add these keys to `ios/Runner/Info.plist`:
 <true/>
 ```
 
-The plugin asks for the Photos permission the first time you save an image or video. It only asks to *add* photos, never to read the library.
+If your app still supports iOS 13, add `NSPhotoLibraryUsageDescription` as well, because the plugin asks for full Photos access there.
+
+The plugin asks for the Photos permission the first time you save an image or video. On iOS 14 and newer it only asks to *add* photos, never to read the library.
 
 ## Usage
 
@@ -74,7 +76,7 @@ const saver = FolderFileSaver();
 final saved = await saver.saveFromUrl('https://example.com/report.pdf');
 ```
 
-The file name comes from the server or the URL. You can pick your own name, and the extension is added for you if you leave it out. You can also send headers:
+The file name comes from the server or the URL. You can pick your own name, and the extension is added for you if you leave it out. You can also send headers. If the server redirects to another host, credentials such as `Authorization` are not passed on:
 
 ```dart
 await saver.saveFromUrl(
@@ -117,7 +119,7 @@ Every save returns a `SavedFile`:
 | `name` | The name it was saved under, e.g. `photo (1).jpg` |
 | `path` | Absolute path. `null` for the iOS Photos library, which has no paths |
 | `uri` | `content://…` on Android 10+, `file://…` for files, `ph://…` for iOS Photos |
-| `location` | A `SaveLocation`: `pictures`, `videos`, `music`, `audiobooks`, `documents`, `photos` or `files` |
+| `location` | A `SaveLocation`: `pictures`, `videos`, `music`, `documents`, `photos` or `files` |
 
 ### Errors
 
