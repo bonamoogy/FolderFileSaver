@@ -1,6 +1,6 @@
 name: folder_file_saver
 description: Save files where users can find them. Images and videos go to the gallery (Android) or Photos (iOS), other files to a folder named after your app. Supports downloading from a URL and resizing images.
-version: 3.1.0
+version: 3.1.1
 homepage: https://github.com/bonamoogy/FolderFileSaver
 repository: https://github.com/bonamoogy/FolderFileSaver
 issue_tracker: https://github.com/bonamoogy/FolderFileSaver/issues

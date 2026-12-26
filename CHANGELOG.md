@@ -1,3 +1,8 @@
+## 3.1.1 (26 Dec 2026)
+
+* Update package dependencies, checked with Flutter 3.50.4
+* Update Android build to AGP 9.1.1, the minimum for Flutter 3.50
+
 ## 3.1.0 (24 Nov 2026)
 
 * **iOS support.** Images and videos are saved to the Photos library (add-only permission); other files go to a folder named after the app in the Files app. Supports CocoaPods and Swift Package Manager.
