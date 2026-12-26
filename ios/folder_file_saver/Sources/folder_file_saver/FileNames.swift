@@ -80,7 +80,7 @@ enum FileNames {
   ///
   /// `suggested` is what the server or URL suggests (`URLResponse.suggestedFilename`).
   /// A `preferred` name from the caller wins, and borrows the suggested extension
-  /// when it has none.
+  /// when it has none. The "2" of "report v1.2" is not an extension.
   static func downloadName(preferred: String?, suggested: String?, fallback: String) -> String {
     let suggestedName = sanitize(suggested ?? "")
     let base = suggestedName.isEmpty ? fallback : suggestedName
@@ -89,10 +89,17 @@ enum FileNames {
     guard !custom.isEmpty else { return base }
 
     let suggestedExtension = (base as NSString).pathExtension
-    if (custom as NSString).pathExtension.isEmpty, !suggestedExtension.isEmpty {
+    if !looksLikeExtension((custom as NSString).pathExtension), looksLikeExtension(suggestedExtension) {
       return "\(custom).\(suggestedExtension)"
     }
     return custom
+  }
+
+  /// Whether `value` can be a file extension: short, alphanumeric, and not just a number.
+  private static func looksLikeExtension(_ value: String) -> Bool {
+    (1...10).contains(value.count)
+      && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+      && value.contains { $0.isLetter }
   }
 
   /// The size to resize an image to. When `width` or `height` is 0, it is

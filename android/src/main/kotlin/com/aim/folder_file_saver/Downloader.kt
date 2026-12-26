@@ -12,7 +12,7 @@ import java.net.URL
 
 /** Downloads a URL to a local file. */
 object Downloader {
-    private const val MAX_REDIRECTS = 5
+    private const val MAX_REDIRECTS = 20
     private const val TIMEOUT_MS = 30_000
 
     /**
@@ -52,9 +52,13 @@ object Downloader {
     /**
      * Opens [url], following up to [MAX_REDIRECTS] redirects, including the
      * http ↔ https ones that HttpURLConnection does not follow on its own.
+     *
+     * [headers] may hold credentials, so once a redirect leaves the original
+     * host, only the ones in [FileUtils.headersAfterRedirect] are still sent.
      */
     private fun openFollowingRedirects(url: String, headers: Map<String, String>): HttpURLConnection {
         var current = URL(url)
+        var currentHeaders = headers
         repeat(MAX_REDIRECTS + 1) {
             if (current.protocol != "http" && current.protocol != "https") {
                 throw SaverException(ErrorCode.INVALID_ARGUMENT, "Only http and https URLs are supported: $current")
@@ -62,7 +66,9 @@ object Downloader {
             val connection = (current.openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
-                headers.forEach { (key, value) -> setRequestProperty(key, value) }
+                // Redirects are followed below, where the headers can be filtered.
+                instanceFollowRedirects = false
+                currentHeaders.forEach { (key, value) -> setRequestProperty(key, value) }
             }
             val status = connection.responseCode
             when (status) {
@@ -73,7 +79,9 @@ object Downloader {
                     if (location.isNullOrEmpty()) {
                         throw SaverException(ErrorCode.DOWNLOAD_FAILED, "Redirect without a Location header from $current")
                     }
-                    current = URL(current, location)
+                    val next = URL(current, location)
+                    currentHeaders = FileUtils.headersAfterRedirect(currentHeaders, current, next)
+                    current = next
                 }
                 else -> {
                     connection.disconnect()

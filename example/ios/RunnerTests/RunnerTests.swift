@@ -83,6 +83,13 @@ class FileNamesTests: XCTestCase {
       "report.pdf")
   }
 
+  func testNumberAfterADotIsNotAnExtension() {
+    let name = { FileNames.downloadName(preferred: $0, suggested: "abc.pdf", fallback: "download") }
+    XCTAssertEqual(name("report v1.2"), "report v1.2.pdf")
+    XCTAssertEqual(name("Invoice No. 12"), "Invoice No. 12.pdf")
+    XCTAssertEqual(name("backup.7z"), "backup.7z")
+  }
+
   func testTargetSizeKeepsAspectRatioWhenOneSideIsZero() {
     let original = CGSize(width: 400, height: 200)
     XCTAssertEqual(FileNames.targetSize(original: original, width: 0, height: 0), original)
@@ -95,6 +102,21 @@ class FileNamesTests: XCTestCase {
     XCTAssertEqual(
       FileNames.targetSize(original: original, width: 0, height: 100),
       CGSize(width: 200, height: 100))
+  }
+}
+
+class RedirectsTests: XCTestCase {
+  func testCredentialsStayOnTheSameHost() {
+    let harmless = ["Accept": "image/*", "user-agent": "x"]
+    let all = harmless.merging(["Authorization": "x", "X-Api-Key": "x"]) { old, _ in old }
+    let after = { Redirects.headers(all, from: URL(string: $0), to: URL(string: $1)) }
+
+    XCTAssertEqual(after("https://a.com/1", "https://A.com:443/2"), all)
+    XCTAssertEqual(after("http://a.com/1", "https://a.com/1"), all)
+    XCTAssertEqual(after("https://a.com/1", "https://b.com/1"), harmless)
+    XCTAssertEqual(after("https://a.com/1", "https://cdn.a.com/1"), harmless)
+    XCTAssertEqual(after("https://a.com/1", "http://a.com/1"), harmless)
+    XCTAssertEqual(after("https://a.com/1", "https://a.com:8443/1"), harmless)
   }
 }
 

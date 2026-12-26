@@ -14,29 +14,43 @@ import 'package:folder_file_saver_example/main.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// Leaves no test files behind. Not possible in iOS Photos, which has no paths.
+void deleteAfterTest(SavedFile saved) {
+  final path = saved.path;
+  if (path != null) addTearDown(() => File(path).deleteSync());
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('saves a text file into a custom folder', (tester) async {
     final saved = await saveFileToCustomFolder();
+    deleteAfterTest(saved);
 
     expect(saved.name, startsWith('note'));
     expect(saved.path, contains('Notes'));
     expect(File(saved.path!).existsSync(), isTrue);
   });
 
-  testWidgets('saving the same name twice keeps both files', (tester) async {
+  testWidgets('saving the same name again keeps every file', (tester) async {
     final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/twice.txt')..writeAsStringSync('x');
+    final file = File('${directory.path}/again.txt')..writeAsStringSync('x');
 
-    final first = await saver.saveFile(file.path);
-    final second = await saver.saveFile(file.path);
+    // Android itself only numbers the files up to "again (31).txt".
+    final names = <String>{};
+    for (var i = 0; i < 40; i++) {
+      final saved = await saver.saveFile(file.path);
+      deleteAfterTest(saved);
+      names.add(saved.name);
+    }
 
-    expect(second.name, isNot(first.name));
+    expect(names, hasLength(40));
+    expect(names, everyElement(allOf(startsWith('again'), endsWith('.txt'))));
   });
 
   testWidgets('saves a resized image', (tester) async {
     final saved = await saveResizedImage();
+    deleteAfterTest(saved);
 
     expect(saved.name, 'sample.png');
     if (Platform.isAndroid) {

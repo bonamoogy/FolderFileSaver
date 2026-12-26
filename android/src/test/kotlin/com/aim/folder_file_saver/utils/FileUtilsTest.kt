@@ -1,7 +1,9 @@
 package com.aim.folder_file_saver.utils
 
 import java.io.File
+import java.net.URL
 import java.nio.file.Files
+import java.util.GregorianCalendar
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -9,7 +11,10 @@ import kotlin.test.assertNull
 class FileUtilsTest {
 
     private val mimeToExtension: (String) -> String? = {
-        mapOf("image/png" to "png", "image/jpeg" to "jpg", "video/mp4" to "mp4")[it]
+        mapOf(
+            "image/png" to "png", "image/jpeg" to "jpg", "video/mp4" to "mp4",
+            "application/pdf" to "pdf", "application/octet-stream" to "bin",
+        )[it]
     }
 
     @Test
@@ -18,7 +23,7 @@ class FileUtilsTest {
         assertEquals(FileCategory.PICTURES, FileCategory.fromExtension("png"))
         assertEquals(FileCategory.VIDEOS, FileCategory.fromExtension("mp4"))
         assertEquals(FileCategory.MUSIC, FileCategory.fromExtension("mp3"))
-        assertEquals(FileCategory.AUDIOBOOKS, FileCategory.fromExtension("m4a"))
+        assertEquals(FileCategory.MUSIC, FileCategory.fromExtension("m4a"))
         assertEquals(FileCategory.DOCUMENTS, FileCategory.fromExtension("pdf"))
         assertEquals(FileCategory.DOCUMENTS, FileCategory.fromExtension(""))
         assertEquals(FileCategory.PICTURES, FileCategory.fromExtension("gif"))
@@ -75,6 +80,66 @@ class FileUtilsTest {
                 mimeToExtension, "fallback", preferredName = "my photo",
             ),
         )
+    }
+
+    @Test
+    fun numberAfterADotIsNotAnExtension() {
+        fun nameFor(preferredName: String, contentType: String) = FileUtils.resolveDownloadFileName(
+            "https://example.com/42", null, contentType, mimeToExtension, "fallback", preferredName,
+        )
+        assertEquals("report v1.2.pdf", nameFor("report v1.2", "application/pdf"))
+        assertEquals("Invoice No. 12.pdf", nameFor("Invoice No. 12", "application/pdf"))
+        assertEquals("backup.7z", nameFor("backup.7z", "application/pdf"))
+        assertEquals("backup.7z.001", nameFor("backup.7z.001", "application/octet-stream"))
+        assertEquals("backup.bin", nameFor("backup", "application/octet-stream"))
+    }
+
+    @Test
+    fun extensionComesFromTheServerOrUrlWhenTheContentTypeIsGeneric() {
+        fun nameFor(url: String, contentDisposition: String?, contentType: String?, preferredName: String?) =
+            FileUtils.resolveDownloadFileName(
+                url, contentDisposition, contentType, mimeToExtension, "fallback", preferredName,
+            )
+        val generic = "application/octet-stream"
+        assertEquals("invoice.pdf", nameFor("https://a.com/x.pdf?id=1", null, generic, "invoice"))
+        assertEquals("invoice.pdf", nameFor("https://a.com/x.pdf", null, null, "invoice"))
+        assertEquals("invoice.pdf", nameFor("https://a.com/x.pdf", null, "binary/octet-stream", "invoice"))
+        assertEquals("invoice.pdf", nameFor("https://a.com/42", "attachment; filename=\"b.pdf\"", generic, "invoice"))
+        assertEquals("report v1.2.pdf", nameFor("https://a.com/x.pdf", null, generic, "report v1.2"))
+        assertEquals("invoice.png", nameFor("https://a.com/x.pdf", null, "image/png", "invoice"))
+        assertEquals("invoice.bin", nameFor("https://a.com/42", null, generic, "invoice"))
+        assertEquals("invoice", nameFor("https://a.com/42", null, null, "invoice"))
+        assertEquals("x.7z.001", nameFor("https://a.com/x.7z.001", null, generic, null))
+    }
+
+    @Test
+    fun timestampedNameKeepsTheExtension() {
+        val time = GregorianCalendar(2026, 11, 31, 23, 59, 58).time
+        assertEquals("photo 20261231_235958000.jpg", FileUtils.timestampedName("photo.jpg", time))
+        assertEquals("notes 20261231_235958000", FileUtils.timestampedName("notes", time))
+    }
+
+    @Test
+    fun credentialsStayOnTheSameHostAfterRedirect() {
+        val harmless = mapOf("Accept" to "image/*", "user-agent" to "x")
+        val all = harmless + mapOf("Authorization" to "Bearer x", "X-Api-Key" to "x", "Cookie" to "x")
+        fun after(from: String, to: String) = FileUtils.headersAfterRedirect(all, URL(from), URL(to))
+
+        assertEquals(all, after("https://a.com/1", "https://A.com:443/2"))
+        assertEquals(all, after("http://a.com/1", "https://a.com/1"))
+        assertEquals(harmless, after("https://a.com/1", "https://b.com/1"))
+        assertEquals(harmless, after("https://a.com/1", "https://cdn.a.com/1"))
+        assertEquals(harmless, after("https://a.com/1", "http://a.com/1"))
+        assertEquals(harmless, after("https://a.com/1", "https://a.com:8443/1"))
+    }
+
+    @Test
+    fun sampleSizeNeverGoesBelowTheTarget() {
+        assertEquals(1, FileUtils.sampleSize(400, 200, 300, 150))
+        assertEquals(1, FileUtils.sampleSize(400, 200, 800, 400))
+        assertEquals(2, FileUtils.sampleSize(400, 200, 200, 100))
+        assertEquals(32, FileUtils.sampleSize(12000, 9000, 300, 225))
+        assertEquals(1, FileUtils.sampleSize(4000, 100, 10, 100))
     }
 
     @Test

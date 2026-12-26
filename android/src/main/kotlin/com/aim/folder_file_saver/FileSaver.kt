@@ -14,6 +14,7 @@ import com.aim.folder_file_saver.utils.FileCategory
 import com.aim.folder_file_saver.utils.FileUtils
 import com.aim.folder_file_saver.utils.SaverException
 import java.io.File
+import java.util.Date
 
 /** Where a file ended up. Sent to Dart as a map. */
 data class SavedFile(val name: String, val path: String, val uri: String, val location: String) {
@@ -47,7 +48,12 @@ class FileSaver(private val context: Context) {
 
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                saveWithMediaStore(source, category, folder)
+                try {
+                    saveWithMediaStore(source, source.name, category, folder)
+                } catch (e: IllegalStateException) {
+                    // MediaStore gives up on finding a free name after "photo (31).jpg".
+                    saveWithMediaStore(source, FileUtils.timestampedName(source.name, Date()), category, folder)
+                }
             } else {
                 saveToExternalStorage(source, category, folder)
             }
@@ -59,20 +65,25 @@ class FileSaver(private val context: Context) {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveWithMediaStore(source: File, category: FileCategory, folder: String): SavedFile {
+    private fun saveWithMediaStore(
+        source: File,
+        fileName: String,
+        category: FileCategory,
+        folder: String,
+    ): SavedFile {
         val resolver = context.contentResolver
         val (collection, baseDir) = mediaStoreTarget(category)
         val relativePath = "$baseDir/$folder"
 
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, source.name)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeTypeOf(source))
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
             // Hide the file from other apps until it is completely written.
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values)
-            ?: throw SaverException(ErrorCode.SAVE_FAILED, "MediaStore refused to create ${source.name} in $relativePath")
+            ?: throw SaverException(ErrorCode.SAVE_FAILED, "MediaStore refused to create $fileName in $relativePath")
 
         try {
             val output = resolver.openOutputStream(uri)
@@ -88,7 +99,7 @@ class FileSaver(private val context: Context) {
         }
 
         // MediaStore renames the file ("photo (1).jpg") when the name is taken.
-        val savedName = queryString(uri, MediaStore.MediaColumns.DISPLAY_NAME) ?: source.name
+        val savedName = queryString(uri, MediaStore.MediaColumns.DISPLAY_NAME) ?: fileName
         @Suppress("DEPRECATION")
         val path = queryString(uri, MediaStore.MediaColumns.DATA)
             ?: "${Environment.getExternalStorageDirectory().absolutePath}/$relativePath/$savedName"
@@ -104,8 +115,6 @@ class FileSaver(private val context: Context) {
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MOVIES
         FileCategory.MUSIC ->
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MUSIC
-        FileCategory.AUDIOBOOKS ->
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_AUDIOBOOKS
         FileCategory.DOCUMENTS ->
             MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to Environment.DIRECTORY_DOCUMENTS
     }

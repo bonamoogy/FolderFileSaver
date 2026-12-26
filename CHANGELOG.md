@@ -1,3 +1,16 @@
+## 3.1.2 (26 Dec 2026)
+
+* **Security:** `saveFromUrl` no longer sends your `headers`, such as `Authorization` or an API key, to another host when the server redirects. Only `Accept`, `Accept-Encoding`, `Accept-Language` and `User-Agent` are kept
+* iOS: `saveFromUrl` keeps the `Authorization` header on redirects within the same host
+* Android: `saveResizedImage` no longer saves camera photos sideways
+* Android: `saveResizedImage` uses much less memory for large photos
+* Android: `.m4a` files are saved in `Music` instead of `Audiobooks`, like other audio. `SaveLocation.audiobooks` is no longer returned
+* Android 9 and lower: saving no longer hangs when the activity closes while the permission dialog is open
+* iOS: a missing Photos usage description in `Info.plist` now throws `permissionDenied` instead of crashing the app
+* `saveFromUrl` adds the extension to names such as `report v1.2`
+* Android: `saveFromUrl` with a `fileName` takes the extension from the URL when the server does not tell the file type, instead of saving `invoice.bin`
+* Android: saving the same file name more than 32 times no longer fails. Further copies get the date and time in their name
+
 ## 3.1.1 (26 Dec 2026)
 
 * Update package dependencies, checked with Flutter 3.50.4

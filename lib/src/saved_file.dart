@@ -9,7 +9,8 @@ enum SaveLocation {
   /// Android `Music/` (or `<App name>/` on Android 9 and lower).
   music,
 
-  /// Android `Audiobooks/` (or `<App name>/` on Android 9 and lower).
+  /// Android `Audiobooks/`. Not used since 3.1.2, which saves `.m4a` files as
+  /// [music].
   audiobooks,
 
   /// Android `Documents/` (or `<App name>/` on Android 9 and lower).
