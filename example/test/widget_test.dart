@@ -1,26 +1,69 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:folder_file_saver_example/app_page.dart';
+import 'package:folder_file_saver/folder_file_saver.dart';
+import 'package:folder_file_saver_example/main.dart';
 
 void main() {
-  testWidgets('Verify Platform version', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const AppPage());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that platform version is retrieved.
+  const channel = MethodChannel('folder_file_saver');
+  final calls = <MethodCall>[];
+
+  setUp(() {
+    calls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (call.method == 'saveFromUrl') {
+            return {
+              'name': 'fff.png',
+              'path': '/storage/emulated/0/Pictures/Example Pictures/fff.png',
+              'uri': 'content://media/external/images/media/1',
+              'location': 'pictures',
+            };
+          }
+          throw PlatformException(code: 'DOWNLOAD_FAILED', message: 'HTTP 404');
+        });
+  });
+
+  testWidgets('shows a button for each example', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+
+    expect(find.text('Save an image from a URL'), findsOneWidget);
+    expect(find.text('Save a resized image'), findsOneWidget);
+    expect(find.text('Open app settings'), findsOneWidget);
+  });
+
+  testWidgets('shows where the file was saved', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+
+    await tester.tap(find.text('Save an image from a URL'));
+    await tester.pumpAndSettle();
+
+    expect(calls.single.method, 'saveFromUrl');
     expect(
-      find.byWidgetPredicate(
-        (Widget widget) =>
-            widget is Text && widget.data!.startsWith('Running on:'),
+      find.text(
+        'Saved to /storage/emulated/0/Pictures/Example Pictures/fff.png',
       ),
       findsOneWidget,
     );
   });
+
+  testWidgets('shows why a save failed', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ExampleTile(title: 'Fail', run: _failingSave),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Fail'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Failed: HTTP 404'), findsOneWidget);
+  });
 }
+
+Future<SavedFile> _failingSave() => saver.saveFile('/missing.txt');
